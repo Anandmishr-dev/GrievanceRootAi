@@ -30,6 +30,7 @@ import { TRANSLATIONS } from "../i18n";
 import BhopalMap from "../components/BhopalMap";
 import PriorityBadge from "../components/PriorityBadge";
 import StatusBadge from "../components/StatusBadge";
+import LoadingSpinner from "../components/LoadingSpinner";
 
 export default function AdminDashboardPage({ lang }) {
   const t = TRANSLATIONS[lang].admin;
@@ -110,6 +111,20 @@ export default function AdminDashboardPage({ lang }) {
   const localityOptions = (dashboard?.top_localities || []).map((l) => l.locality);
   const categoryOptions = (dashboard?.category_breakdown || []).map((c) => c.category);
 
+  if (loading && !dashboard) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <LoadingSpinner
+          message={
+            lang === "hi"
+              ? "एडमिन डैशबोर्ड और AI क्लस्टर विश्लेषण लोड हो रहा है..."
+              : "Loading Admin Dashboard & AI cluster intelligence..."
+          }
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Header & Controls */}
@@ -122,6 +137,11 @@ export default function AdminDashboardPage({ lang }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          {includeDemo && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 border border-amber-300 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-800">
+              DEMO DATA ACTIVE
+            </span>
+          )}
           <label className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 cursor-pointer">
             <input
               type="checkbox"

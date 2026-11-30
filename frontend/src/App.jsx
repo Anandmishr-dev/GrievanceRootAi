@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import Navbar from "./components/Navbar";
+import ErrorBoundary from "./components/ErrorBoundary";
 import LandingPage from "./pages/LandingPage";
 import SubmitComplaintPage from "./pages/SubmitComplaintPage";
 import TrackComplaintPage from "./pages/TrackComplaintPage";
@@ -12,6 +13,7 @@ export default function App() {
   const [lang, setLang] = useState("en");
 
   return (
+    <ErrorBoundary>
     <BrowserRouter>
       <div className="min-h-screen flex flex-col bg-slate-50">
         <Navbar lang={lang} setLang={setLang} />
@@ -39,5 +41,6 @@ export default function App() {
         </footer>
       </div>
     </BrowserRouter>
+    </ErrorBoundary>
   );
 }

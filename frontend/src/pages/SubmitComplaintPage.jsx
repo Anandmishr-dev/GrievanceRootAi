@@ -72,6 +72,38 @@ export default function SubmitComplaintPage({ lang, setLang }) {
     }
   };
 
+  const handleFillDemo = () => {
+    setError("");
+    setPreview(null);
+    if (lang === "hi") {
+      setForm((prev) => ({
+        ...prev,
+        language: "hi",
+        category: "water",
+        title: "कोलार रोड सेक्टर B में 3 दिनों से गंदा और बदबूदार पानी आ रहा है",
+        description:
+          "पिछले तीन दिनों से सुबह नल में मटमैला और बदबूदार पानी आ रहा है। नर्मदा पाइपलाइन के पास सीवेज रिसाव की आशंका है। बच्चों और बुजुर्गों को पीने के पानी की भारी समस्या हो रही है।",
+        locality: "Kolar Road",
+        landmark: "Banjari Mandir Lane",
+        citizen_name: "Demo Evaluator (Hindi)",
+        citizen_contact: "evaluator-hi@demo.local",
+      }));
+    } else {
+      setForm((prev) => ({
+        ...prev,
+        language: "en",
+        category: "water",
+        title: "Muddy and foul-smelling tap water in Kolar Road for 3 days",
+        description:
+          "Morning tap water supply near Banjari Mandir Lane has been muddy with a strong sewage odor for the past 3 days. Multiple households suspect pipeline cross-contamination near the main valve.",
+        locality: "Kolar Road",
+        landmark: "Banjari Mandir Lane",
+        citizen_name: "Demo Evaluator",
+        citizen_contact: "evaluator@demo.local",
+      }));
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -210,11 +242,21 @@ export default function SubmitComplaintPage({ lang, setLang }) {
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10">
-      <div className="mb-6">
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-          {t.title}
-        </h1>
-        <p className="mt-2 text-sm text-slate-600">{t.subtitle}</p>
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
+            {t.title}
+          </h1>
+          <p className="mt-2 text-sm text-slate-600">{t.subtitle}</p>
+        </div>
+        <button
+          type="button"
+          onClick={handleFillDemo}
+          className="inline-flex items-center gap-1.5 self-start rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-3.5 py-2 text-xs font-semibold transition shrink-0"
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          {lang === "hi" ? "डेमो शिकायत भरें" : "Try Demo Complaint"}
+        </button>
       </div>
 
       {error && (

@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, AlertTriangle, MapPin } from "lucide-react";
+import { ArrowLeft, AlertTriangle, MapPin, Printer } from "lucide-react";
 import { api } from "../api";
 import PriorityBadge from "../components/PriorityBadge";
 import StatusBadge from "../components/StatusBadge";
+import LoadingSpinner from "../components/LoadingSpinner";
 
 export default function ClusterDetailPage({ lang }) {
   const { clusterId } = useParams();
@@ -22,8 +23,8 @@ export default function ClusterDetailPage({ lang }) {
 
   if (loading) {
     return (
-      <div className="max-w-6xl mx-auto px-4 py-12 text-sm text-slate-500">
-        Loading cluster analysis...
+      <div className="max-w-6xl mx-auto px-4 py-12">
+        <LoadingSpinner message="Loading cluster root-cause analysis..." />
       </div>
     );
   }
@@ -46,13 +47,23 @@ export default function ClusterDetailPage({ lang }) {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-      <Link
-        to="/admin"
-        className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-600 hover:text-indigo-800"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        Back to Admin Dashboard
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          to="/admin"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-600 hover:text-indigo-800"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to Admin Dashboard
+        </Link>
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 print:hidden"
+        >
+          <Printer className="w-3.5 h-3.5" />
+          Print / Export Report
+        </button>
+      </div>
 
       <div className="rounded-2xl bg-white border border-slate-200 p-6 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
