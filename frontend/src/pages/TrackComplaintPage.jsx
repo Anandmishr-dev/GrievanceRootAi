@@ -24,14 +24,14 @@ export default function TrackComplaintPage({ lang }) {
       .catch(() => {});
   }, []);
 
-  const lookup = async (codeToFind) => {
-    const clean = (codeToFind || queryId).trim().toUpperCase();
-    if (!clean) return;
-    setQueryId(clean);
+  const lookupComplaint = async (codeToFind) => {
+    const normalizedCode = (codeToFind || queryId).trim().toUpperCase();
+    if (!normalizedCode) return;
+    setQueryId(normalizedCode);
     setLoading(true);
     setError("");
     try {
-      const data = await api.getComplaintDetail(clean);
+      const data = await api.getComplaintDetail(normalizedCode);
       setDetail(data);
     } catch (err) {
       setDetail(null);
@@ -44,14 +44,14 @@ export default function TrackComplaintPage({ lang }) {
   useEffect(() => {
     const idParam = searchParams.get("id");
     if (idParam) {
-      lookup(idParam);
+      lookupComplaint(idParam);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const onSubmit = (e) => {
+  const handleSearchSubmit = (e) => {
     e.preventDefault();
-    lookup(queryId);
+    lookupComplaint(queryId);
   };
 
   return (
@@ -62,7 +62,7 @@ export default function TrackComplaintPage({ lang }) {
         </h1>
         <p className="mt-2 text-sm text-slate-600">{t.subtitle}</p>
 
-        <form onSubmit={onSubmit} className="mt-5 flex flex-col sm:flex-row gap-3">
+        <form onSubmit={handleSearchSubmit} className="mt-5 flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
             <input
@@ -88,7 +88,7 @@ export default function TrackComplaintPage({ lang }) {
             <button
               key={code}
               type="button"
-              onClick={() => lookup(code)}
+              onClick={() => lookupComplaint(code)}
               className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 font-mono font-semibold transition"
             >
               {code}

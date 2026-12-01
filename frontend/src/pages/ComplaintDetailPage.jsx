@@ -21,7 +21,7 @@ export default function ComplaintDetailPage({ lang }) {
   const [adminNotes, setAdminNotes] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const load = useCallback(async () => {
+  const loadComplaintDetail = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
@@ -37,8 +37,8 @@ export default function ComplaintDetailPage({ lang }) {
   }, [complaintCode]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    loadComplaintDetail();
+  }, [loadComplaintDetail]);
 
   const handleSaveStatus = async (e) => {
     e.preventDefault();

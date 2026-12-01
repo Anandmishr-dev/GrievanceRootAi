@@ -312,8 +312,8 @@ def create_complaint(payload: ComplaintCreate, db: Session = Depends(get_db)):
     return get_complaint_detail(complaint.complaint_code, db=db)
 
 
-@app.get("/api/complaints/{complaint_code}", response_model=ComplaintDetailOut)
-def get_complaint_detail(complaint_code: str, db: Session = Depends(get_db)):
+def _get_complaint_or_404(db: Session, complaint_code: str) -> Complaint:
+    """Fetch a complaint by its normalized public code or raise HTTP 404."""
     row = (
         db.query(Complaint)
         .filter(Complaint.complaint_code == complaint_code.strip().upper())
@@ -321,6 +321,12 @@ def get_complaint_detail(complaint_code: str, db: Session = Depends(get_db)):
     )
     if not row:
         raise HTTPException(status_code=404, detail=f"Complaint '{complaint_code}' not found.")
+    return row
+
+
+@app.get("/api/complaints/{complaint_code}", response_model=ComplaintDetailOut)
+def get_complaint_detail(complaint_code: str, db: Session = Depends(get_db)):
+    row = _get_complaint_or_404(db, complaint_code)
 
     raw_list, clusters, per_matches, _pairs = _enrich_complaints(db)
     enriched = next((c for c in raw_list if c["id"] == row.id), None)
@@ -359,13 +365,7 @@ def update_complaint_status(
     payload: StatusUpdateRequest,
     db: Session = Depends(get_db),
 ):
-    row = (
-        db.query(Complaint)
-        .filter(Complaint.complaint_code == complaint_code.strip().upper())
-        .first()
-    )
-    if not row:
-        raise HTTPException(status_code=404, detail=f"Complaint '{complaint_code}' not found.")
+    row = _get_complaint_or_404(db, complaint_code)
 
     now = datetime.now(timezone.utc)
     row.status = payload.status

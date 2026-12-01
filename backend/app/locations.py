@@ -92,10 +92,14 @@ DEFAULT_BHOPAL_CENTER = (23.2599, 77.4126)
 
 
 def _deterministic_jitter(seed_text: str) -> Tuple[float, float]:
+    """
+    Generate a small, repeatable coordinate offset from the locality+landmark
+    so multiple complaints in the same area do not stack on one exact map pin.
+    """
     digest = hashlib.md5(seed_text.encode("utf-8")).hexdigest()
-    a = int(digest[:4], 16) / 65535.0 - 0.5
-    b = int(digest[4:8], 16) / 65535.0 - 0.5
-    return round(a * 0.008, 6), round(b * 0.008, 6)
+    lat_fraction = int(digest[:4], 16) / 65535.0 - 0.5
+    lng_fraction = int(digest[4:8], 16) / 65535.0 - 0.5
+    return round(lat_fraction * 0.008, 6), round(lng_fraction * 0.008, 6)
 
 
 def resolve_bhopal_location(
@@ -104,15 +108,17 @@ def resolve_bhopal_location(
     latitude: float | None = None,
     longitude: float | None = None,
 ) -> dict:
-    raw = (locality or "").strip()
-    lower = raw.lower()
+    cleaned_locality = (locality or "").strip()
+    normalized_locality = cleaned_locality.lower()
 
     matched_name = None
     matched_info = None
 
-    for canonical, info in BHOPAL_LOCALITIES.items():
-        if lower == canonical.lower() or any(alias in lower for alias in info["aliases"]):
-            matched_name = canonical
+    for canonical_name, info in BHOPAL_LOCALITIES.items():
+        if normalized_locality == canonical_name.lower() or any(
+            alias in normalized_locality for alias in info["aliases"]
+        ):
+            matched_name = canonical_name
             matched_info = info
             break
 
@@ -125,15 +131,15 @@ def resolve_bhopal_location(
         # Unknown locality inside Bhopal: place near city center with deterministic offset
         base_lat, base_lng = DEFAULT_BHOPAL_CENTER
         zone = "Bhopal Municipal Area"
-        canonical_locality = raw or "Bhopal Central"
+        canonical_locality = cleaned_locality or "Bhopal Central"
 
     if latitude is not None and longitude is not None:
         final_lat = float(latitude)
         final_lng = float(longitude)
     else:
-        dlat, dlng = _deterministic_jitter(f"{canonical_locality}:{landmark}")
-        final_lat = round(base_lat + dlat, 6)
-        final_lng = round(base_lng + dlng, 6)
+        lat_offset, lng_offset = _deterministic_jitter(f"{canonical_locality}:{landmark}")
+        final_lat = round(base_lat + lat_offset, 6)
+        final_lng = round(base_lng + lng_offset, 6)
 
     return {
         "locality": canonical_locality,

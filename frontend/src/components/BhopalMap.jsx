@@ -57,11 +57,11 @@ export default function BhopalMap({
     group.clearLayers();
 
     // Cluster hotspot circles
-    hotspots.forEach((h) => {
-      const color = getPriorityColor(h.priority_tier);
-      const radiusMeters = Math.min(1100, 260 + h.complaint_count * 95);
+    hotspots.forEach((hotspot) => {
+      const color = getPriorityColor(hotspot.priority_tier);
+      const radiusMeters = Math.min(1100, 260 + hotspot.complaint_count * 95);
 
-      const circle = L.circle([h.latitude, h.longitude], {
+      const circle = L.circle([hotspot.latitude, hotspot.longitude], {
         color,
         fillColor: color,
         fillOpacity: 0.22,
@@ -71,29 +71,29 @@ export default function BhopalMap({
 
       circle.bindPopup(
         `<div style="min-width:190px">
-          <div style="font-weight:700;font-size:13px;margin-bottom:4px;">${h.locality} — ${h.category.toUpperCase()}</div>
-          <div style="font-size:12px;color:#334155;">Complaints: <b>${h.complaint_count}</b> (${h.independent_user_count} independent users)</div>
-          <div style="font-size:12px;color:#334155;">Priority: <b>${h.priority_score}/100 (${h.priority_tier})</b></div>
-          <div style="font-size:11px;color:#64748b;margin-top:4px;">Cluster ID: ${h.cluster_id}</div>
+          <div style="font-weight:700;font-size:13px;margin-bottom:4px;">${hotspot.locality} — ${hotspot.category.toUpperCase()}</div>
+          <div style="font-size:12px;color:#334155;">Complaints: <b>${hotspot.complaint_count}</b> (${hotspot.independent_user_count} independent users)</div>
+          <div style="font-size:12px;color:#334155;">Priority: <b>${hotspot.priority_score}/100 (${hotspot.priority_tier})</b></div>
+          <div style="font-size:11px;color:#64748b;margin-top:4px;">Cluster ID: ${hotspot.cluster_id}</div>
         </div>`
       );
 
       if (onSelectCluster) {
-        circle.on("dblclick", () => onSelectCluster(h.cluster_id));
+        circle.on("dblclick", () => onSelectCluster(hotspot.cluster_id));
       }
       circle.addTo(group);
     });
 
-    // Individual complaint pins
-    complaints.slice(0, 80).forEach((c) => {
+    // Individual complaint pins (capped at 80 to keep map rendering responsive)
+    complaints.slice(0, 80).forEach((complaint) => {
       const pinColor =
-        c.status === "Resolved"
+        complaint.status === "Resolved"
           ? "#059669"
-          : c.status === "Under Investigation"
+          : complaint.status === "Under Investigation"
           ? "#0284c7"
           : "#f59e0b";
 
-      const marker = L.circleMarker([c.latitude, c.longitude], {
+      const marker = L.circleMarker([complaint.latitude, complaint.longitude], {
         radius: 5,
         color: "#ffffff",
         weight: 1.5,
@@ -103,9 +103,9 @@ export default function BhopalMap({
 
       marker.bindPopup(
         `<div style="min-width:190px">
-          <div style="font-weight:700;font-size:12px;">${c.complaint_code}</div>
-          <div style="font-size:12px;margin:2px 0;">${c.title}</div>
-          <div style="font-size:11px;color:#475569;">${c.locality} • ${c.category} • <b>${c.status}</b></div>
+          <div style="font-weight:700;font-size:12px;">${complaint.complaint_code}</div>
+          <div style="font-size:12px;margin:2px 0;">${complaint.title}</div>
+          <div style="font-size:11px;color:#475569;">${complaint.locality} • ${complaint.category} • <b>${complaint.status}</b></div>
         </div>`
       );
       marker.addTo(group);

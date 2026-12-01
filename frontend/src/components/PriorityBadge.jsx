@@ -8,10 +8,10 @@ const TIER_STYLES = {
 };
 
 export default function PriorityBadge({ tier, score }) {
-  const cls = TIER_STYLES[tier] || TIER_STYLES.Low;
+  const badgeStyle = TIER_STYLES[tier] || TIER_STYLES.Low;
   return (
     <span
-      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${cls}`}
+      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeStyle}`}
     >
       <span>{tier || "N/A"}</span>
       {score !== undefined && score !== null && (

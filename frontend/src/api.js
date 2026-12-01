@@ -14,7 +14,7 @@ async function request(path, options = {}) {
   }
 
   const url = `${API_BASE_URL}${path}`;
-  const res = await fetch(url, {
+  const response = await fetch(url, {
     headers: {
       "Content-Type": "application/json",
       ...(options.headers || {}),
@@ -22,22 +22,24 @@ async function request(path, options = {}) {
     ...options,
   });
 
-  if (!res.ok) {
-    let message = `Request failed (${res.status})`;
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`;
     try {
-      const data = await res.json();
+      const data = await response.json();
       if (typeof data.detail === "string") {
         message = data.detail;
       } else if (Array.isArray(data.detail)) {
-        message = data.detail.map((d) => d.msg || JSON.stringify(d)).join("; ");
+        message = data.detail
+          .map((detailItem) => detailItem.msg || JSON.stringify(detailItem))
+          .join("; ");
       }
     } catch {
-      // keep default status message
+      // Keep default HTTP status message when error body is not JSON
     }
     throw new Error(message);
   }
 
-  return res.json();
+  return response.json();
 }
 
 export const api = {
@@ -47,16 +49,16 @@ export const api = {
     request(`/api/dashboard?include_demo=${includeDemo ? "true" : "false"}`),
   listComplaints: (params = {}) => {
     const query = new URLSearchParams();
-    Object.entries(params).forEach(([k, v]) => {
-      if (v !== undefined && v !== null && v !== "" && v !== "all") {
-        query.set(k, String(v));
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== "" && value !== "all") {
+        query.set(key, String(value));
       }
     });
     if (params.include_demo === false) {
       query.set("include_demo", "false");
     }
-    const qs = query.toString();
-    return request(`/api/complaints${qs ? `?${qs}` : ""}`);
+    const queryString = query.toString();
+    return request(`/api/complaints${queryString ? `?${queryString}` : ""}`);
   },
   createComplaint: (payload) =>
     request("/api/complaints", {
@@ -78,10 +80,10 @@ export const api = {
   getClusterDetail: (clusterId) =>
     request(`/api/clusters/${encodeURIComponent(clusterId)}`),
   getEvidence: (locality, category) => {
-    const q = new URLSearchParams();
-    if (locality) q.set("locality", locality);
-    if (category) q.set("category", category);
-    return request(`/api/evidence?${q.toString()}`);
+    const queryParams = new URLSearchParams();
+    if (locality) queryParams.set("locality", locality);
+    if (category) queryParams.set("category", category);
+    return request(`/api/evidence?${queryParams.toString()}`);
   },
   resetDemoData: () =>
     request("/api/demo/reset", {

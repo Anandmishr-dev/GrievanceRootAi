@@ -24,11 +24,11 @@ class ComplaintCreate(BaseModel):
 
     @field_validator("category")
     @classmethod
-    def validate_category(cls, v: str) -> str:
-        clean = v.strip().lower()
-        if clean not in VALID_CATEGORIES:
+    def validate_category(cls, raw_category: str) -> str:
+        normalized_category = raw_category.strip().lower()
+        if normalized_category not in VALID_CATEGORIES:
             raise ValueError(f"Category must be one of: {', '.join(VALID_CATEGORIES)}")
-        return clean
+        return normalized_category
 
 
 class ClassifyPreviewRequest(BaseModel):

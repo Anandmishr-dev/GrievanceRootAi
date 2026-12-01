@@ -174,32 +174,32 @@ def _normalize_text(text: str) -> str:
 
 
 def _extract_semantic_tokens(text: str) -> List[str]:
-    norm = _normalize_text(text)
-    if not norm:
+    normalized_text = _normalize_text(text)
+    if not normalized_text:
         return []
 
-    raw_words = norm.split()
+    raw_words = normalized_text.split()
     tokens: List[str] = []
 
-    for w in raw_words:
-        if len(w) > 1:
-            tokens.append(w)
+    for word in raw_words:
+        if len(word) > 1:
+            tokens.append(word)
 
     # Bigrams for phrase matching
-    for i in range(len(raw_words) - 1):
-        tokens.append(f"{raw_words[i]}_{raw_words[i + 1]}")
+    for index in range(len(raw_words) - 1):
+        tokens.append(f"{raw_words[index]}_{raw_words[index + 1]}")
 
     # Bilingual concept expansion so Hindi & English complaints match semantically
     for concept, synonyms in CONCEPT_SYNONYMS.items():
-        for syn in synonyms:
-            if syn in norm:
+        for synonym in synonyms:
+            if synonym in normalized_text:
                 tokens.append(f"concept:{concept}")
                 tokens.append(f"concept:{concept}")  # double weight for semantic anchor
 
     # Character 4-grams for fuzzy spelling & Hindi stem robustness
-    compact = norm.replace(" ", "_")
-    for i in range(max(0, len(compact) - 3)):
-        tokens.append(f"c4:{compact[i:i + 4]}")
+    compact = normalized_text.replace(" ", "_")
+    for index in range(max(0, len(compact) - 3)):
+        tokens.append(f"c4:{compact[index:index + 4]}")
 
     return tokens
 
@@ -275,48 +275,48 @@ def classify_complaint(
 
 
 def _build_tfidf_vectors(texts: List[str]) -> List[Dict[str, float]]:
-    tokenized = [_extract_semantic_tokens(t) for t in texts]
-    doc_count = len(tokenized)
+    tokenized_docs = [_extract_semantic_tokens(text) for text in texts]
+    doc_count = len(tokenized_docs)
     if doc_count == 0:
         return []
 
-    df: Counter = Counter()
-    for toks in tokenized:
-        df.update(set(toks))
+    doc_frequency: Counter = Counter()
+    for tokens in tokenized_docs:
+        doc_frequency.update(set(tokens))
 
     vectors: List[Dict[str, float]] = []
-    for toks in tokenized:
-        tf = Counter(toks)
-        total = max(len(toks), 1)
-        vec: Dict[str, float] = {}
+    for tokens in tokenized_docs:
+        term_frequency = Counter(tokens)
+        total_tokens = max(len(tokens), 1)
+        vector: Dict[str, float] = {}
         norm_sq = 0.0
-        for tok, count in tf.items():
-            idf = math.log((1 + doc_count) / (1 + df[tok])) + 1.0
-            val = (count / total) * idf
-            vec[tok] = val
-            norm_sq += val * val
+        for token, count in term_frequency.items():
+            idf = math.log((1 + doc_count) / (1 + doc_frequency[token])) + 1.0
+            tfidf_weight = (count / total_tokens) * idf
+            vector[token] = tfidf_weight
+            norm_sq += tfidf_weight * tfidf_weight
         norm = math.sqrt(norm_sq) or 1.0
-        for tok in vec:
-            vec[tok] /= norm
-        vectors.append(vec)
+        for token in vector:
+            vector[token] /= norm
+        vectors.append(vector)
     return vectors
 
 
-def _cosine_sim(v1: Dict[str, float], v2: Dict[str, float]) -> float:
-    if len(v1) > len(v2):
-        v1, v2 = v2, v1
-    return sum(val * v2.get(tok, 0.0) for tok, val in v1.items())
+def _cosine_sim(vec_a: Dict[str, float], vec_b: Dict[str, float]) -> float:
+    if len(vec_a) > len(vec_b):
+        vec_a, vec_b = vec_b, vec_a
+    return sum(weight * vec_b.get(token, 0.0) for token, weight in vec_a.items())
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    r = 6371.0
-    dlat = math.radians(lat2 - lat1)
-    dlon = math.radians(lon2 - lon1)
-    a = (
-        math.sin(dlat / 2) ** 2
-        + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2) ** 2
+    earth_radius_km = 6371.0
+    delta_lat = math.radians(lat2 - lat1)
+    delta_lon = math.radians(lon2 - lon1)
+    haversine_term = (
+        math.sin(delta_lat / 2) ** 2
+        + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(delta_lon / 2) ** 2
     )
-    return 2 * r * math.asin(min(1.0, math.sqrt(a)))
+    return 2 * earth_radius_km * math.asin(min(1.0, math.sqrt(haversine_term)))
 
 
 def _to_date(value: Any) -> date:
@@ -325,6 +325,30 @@ def _to_date(value: Any) -> date:
     if isinstance(value, datetime):
         return value.date()
     return date.fromisoformat(str(value)[:10])
+
+
+def _build_match_entry(
+    other_complaint: dict,
+    similarity_percent: float,
+    match_type: str,
+    distance_km: float,
+    reason_en: str,
+    reason_hi: str,
+) -> dict:
+    """Format a single similar-complaint entry for API responses."""
+    return {
+        "complaint_code": other_complaint["complaint_code"],
+        "title": other_complaint["title"],
+        "locality": other_complaint["locality"],
+        "category": other_complaint["category"],
+        "status": other_complaint["status"],
+        "incident_date": str(other_complaint["incident_date"]),
+        "similarity_percent": similarity_percent,
+        "match_type": match_type,
+        "distance_km": round(distance_km, 2),
+        "reason_en": reason_en,
+        "reason_hi": reason_hi,
+    }
 
 
 def analyze_similar_and_duplicates(complaints: List[dict]) -> Tuple[Dict[int, List[dict]], List[dict]]:
@@ -337,111 +361,115 @@ def analyze_similar_and_duplicates(complaints: List[dict]) -> Tuple[Dict[int, Li
     if not complaints:
         return {}, []
 
-    texts = [f"{c['title']} {c['description']} {c['locality']} {c['category']}" for c in complaints]
+    texts = [
+        f"{complaint['title']} {complaint['description']} {complaint['locality']} {complaint['category']}"
+        for complaint in complaints
+    ]
     vectors = _build_tfidf_vectors(texts)
     concept_sets = [
-        {tok for tok in _extract_semantic_tokens(f"{c['title']} {c['description']}") if tok.startswith("concept:")}
-        for c in complaints
+        {
+            token
+            for token in _extract_semantic_tokens(f"{complaint['title']} {complaint['description']}")
+            if token.startswith("concept:")
+        }
+        for complaint in complaints
     ]
 
     per_complaint_matches: Dict[int, List[dict]] = defaultdict(list)
     pair_summaries: List[dict] = []
 
-    n = len(complaints)
-    for i in range(n):
-        ci = complaints[i]
-        for j in range(i + 1, n):
-            cj = complaints[j]
-            lex_sim = _cosine_sim(vectors[i], vectors[j])
-            ci_concepts = concept_sets[i]
-            cj_concepts = concept_sets[j]
-            if ci_concepts and cj_concepts:
-                union_len = len(ci_concepts | cj_concepts)
-                concept_sim = len(ci_concepts & cj_concepts) / max(1, union_len)
-                sim = max(lex_sim, 0.35 * lex_sim + 0.65 * concept_sim)
+    total_complaints = len(complaints)
+    for i in range(total_complaints):
+        complaint_a = complaints[i]
+        for j in range(i + 1, total_complaints):
+            complaint_b = complaints[j]
+            lexical_similarity = _cosine_sim(vectors[i], vectors[j])
+            concepts_a = concept_sets[i]
+            concepts_b = concept_sets[j]
+            # Blend concept-level Jaccard similarity so Hindi and English reports match semantically.
+            if concepts_a and concepts_b:
+                union_len = len(concepts_a | concepts_b)
+                concept_similarity = len(concepts_a & concepts_b) / max(1, union_len)
+                similarity_score = max(
+                    lexical_similarity,
+                    0.35 * lexical_similarity + 0.65 * concept_similarity,
+                )
             else:
-                sim = lex_sim
-            same_locality = ci["locality"] == cj["locality"]
-            same_category = ci["category"] == cj["category"]
-            dist_km = haversine_km(ci["latitude"], ci["longitude"], cj["latitude"], cj["longitude"])
+                similarity_score = lexical_similarity
+
+            same_locality = complaint_a["locality"] == complaint_b["locality"]
+            same_category = complaint_a["category"] == complaint_b["category"]
+            dist_km = haversine_km(
+                complaint_a["latitude"],
+                complaint_a["longitude"],
+                complaint_b["latitude"],
+                complaint_b["longitude"],
+            )
 
             # Locality + category context boost for short descriptions
-            effective_sim = sim + (0.08 if same_locality and same_category else 0.0)
+            effective_sim = similarity_score + (0.08 if same_locality and same_category else 0.0)
             if effective_sim < 0.30:
                 continue
 
-            same_citizen = bool(ci["citizen_hash"] and ci["citizen_hash"] == cj["citizen_hash"])
+            same_citizen = bool(
+                complaint_a["citizen_hash"]
+                and complaint_a["citizen_hash"] == complaint_b["citizen_hash"]
+            )
 
             if effective_sim >= 0.40 or (same_locality and same_category and effective_sim >= 0.34):
                 if same_citizen:
                     match_type = "repeat_same_user"
                     reason_en = (
-                        f"High semantic similarity ({int(sim * 100)}%) from the same reporter hash — "
+                        f"High semantic similarity ({int(similarity_score * 100)}%) from the same reporter hash — "
                         "flagged as a repeat submission so priority is not artificially inflated."
                     )
                     reason_hi = (
-                        f"एक ही नागरिक पहचान से {int(sim * 100)}% समान शिकायत — "
+                        f"एक ही नागरिक पहचान से {int(similarity_score * 100)}% समान शिकायत — "
                         "इसे दोहराव (Repeat) के रूप में चिह्नित किया गया है।"
                     )
                 else:
                     match_type = "independent_corroboration"
                     reason_en = (
-                        f"Semantic similarity ({int(sim * 100)}%) from a different citizen "
+                        f"Semantic similarity ({int(similarity_score * 100)}%) from a different citizen "
                         f"({round(dist_km, 2)} km apart) — strengthens independent verification."
                     )
                     reason_hi = (
-                        f"अलग नागरिक द्वारा {int(sim * 100)}% समान शिकायत "
+                        f"अलग नागरिक द्वारा {int(similarity_score * 100)}% समान शिकायत "
                         f"({round(dist_km, 2)} किमी दूरी) — स्वतंत्र पुष्टि को मजबूत करता है।"
                     )
             else:
                 match_type = "related_pattern"
-                reason_en = f"Related civic complaint pattern ({int(sim * 100)}% text overlap)."
-                reason_hi = f"समान नागरिक समस्या पैटर्न ({int(sim * 100)}% समानता)।"
+                reason_en = f"Related civic complaint pattern ({int(similarity_score * 100)}% text overlap)."
+                reason_hi = f"समान नागरिक समस्या पैटर्न ({int(similarity_score * 100)}% समानता)।"
 
-            sim_pct = round(min(0.99, sim) * 100, 1)
+            similarity_percent = round(min(0.99, similarity_score) * 100, 1)
 
-            per_complaint_matches[ci["id"]].append(
-                {
-                    "complaint_code": cj["complaint_code"],
-                    "title": cj["title"],
-                    "locality": cj["locality"],
-                    "category": cj["category"],
-                    "status": cj["status"],
-                    "incident_date": str(cj["incident_date"]),
-                    "similarity_percent": sim_pct,
-                    "match_type": match_type,
-                    "distance_km": round(dist_km, 2),
-                    "reason_en": reason_en,
-                    "reason_hi": reason_hi,
-                }
+            per_complaint_matches[complaint_a["id"]].append(
+                _build_match_entry(
+                    complaint_b, similarity_percent, match_type, dist_km, reason_en, reason_hi
+                )
             )
-            per_complaint_matches[cj["id"]].append(
-                {
-                    "complaint_code": ci["complaint_code"],
-                    "title": ci["title"],
-                    "locality": ci["locality"],
-                    "category": ci["category"],
-                    "status": ci["status"],
-                    "incident_date": str(ci["incident_date"]),
-                    "similarity_percent": sim_pct,
-                    "match_type": match_type,
-                    "distance_km": round(dist_km, 2),
-                    "reason_en": reason_en,
-                    "reason_hi": reason_hi,
-                }
+            per_complaint_matches[complaint_b["id"]].append(
+                _build_match_entry(
+                    complaint_a, similarity_percent, match_type, dist_km, reason_en, reason_hi
+                )
             )
 
             if match_type in ("repeat_same_user", "independent_corroboration"):
                 pair_summaries.append(
                     {
-                        "pair_id": f"{ci['complaint_code']}__{cj['complaint_code']}",
-                        "complaint_a": ci["complaint_code"],
-                        "complaint_b": cj["complaint_code"],
-                        "title_a": ci["title"],
-                        "title_b": cj["title"],
-                        "locality": ci["locality"] if same_locality else f"{ci['locality']} / {cj['locality']}",
-                        "category": ci["category"],
-                        "similarity_percent": sim_pct,
+                        "pair_id": f"{complaint_a['complaint_code']}__{complaint_b['complaint_code']}",
+                        "complaint_a": complaint_a["complaint_code"],
+                        "complaint_b": complaint_b["complaint_code"],
+                        "title_a": complaint_a["title"],
+                        "title_b": complaint_b["title"],
+                        "locality": (
+                            complaint_a["locality"]
+                            if same_locality
+                            else f"{complaint_a['locality']} / {complaint_b['locality']}"
+                        ),
+                        "category": complaint_a["category"],
+                        "similarity_percent": similarity_percent,
                         "match_type": match_type,
                         "distance_km": round(dist_km, 2),
                         "reason_en": reason_en,
@@ -449,11 +477,16 @@ def analyze_similar_and_duplicates(complaints: List[dict]) -> Tuple[Dict[int, Li
                     }
                 )
 
-    for cid in per_complaint_matches:
-        per_complaint_matches[cid].sort(key=lambda m: m["similarity_percent"], reverse=True)
+    for complaint_id in per_complaint_matches:
+        per_complaint_matches[complaint_id].sort(
+            key=lambda match: match["similarity_percent"], reverse=True
+        )
 
     pair_summaries.sort(
-        key=lambda p: (0 if p["match_type"] == "independent_corroboration" else 1, -p["similarity_percent"])
+        key=lambda pair: (
+            0 if pair["match_type"] == "independent_corroboration" else 1,
+            -pair["similarity_percent"],
+        )
     )
     return per_complaint_matches, pair_summaries
 

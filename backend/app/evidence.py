@@ -88,18 +88,18 @@ def _fetch_optional_live_rss(query: str) -> List[dict]:
         import httpx
 
         with httpx.Client(timeout=4.0) as client:
-            resp = client.get(rss_url)
-            resp.raise_for_status()
-        root = ET.fromstring(resp.text)
+            response = client.get(rss_url)
+            response.raise_for_status()
+        root = ET.fromstring(response.text)
         items = []
-        for idx, item in enumerate(root.findall(".//item")[:3]):
+        for index, item in enumerate(root.findall(".//item")[:3]):
             title = (item.findtext("title") or "").strip()
             link = (item.findtext("link") or "").strip()
             pub_date = (item.findtext("pubDate") or "").strip()
             if title and link:
                 items.append(
                     {
-                        "evidence_id": f"LIVE-RSS-{idx + 1}",
+                        "evidence_id": f"LIVE-RSS-{index + 1}",
                         "title": title,
                         "title_hi": title,
                         "summary": "Live RSS search result matching local Bhopal civic keywords.",
@@ -127,15 +127,13 @@ def search_evidence(
     """
     matches = []
     for item in SYNTHETIC_DEMO_EVIDENCE:
-        loc_ok = (
+        matches_locality = (
             not locality
             or locality.lower() in item["locality"].lower()
             or item["locality"].lower() in locality.lower()
         )
-        cat_ok = not category or item["category"] == category
-        if loc_ok and cat_ok:
-            matches.append(item)
-        elif loc_ok and not category:
+        matches_category = not category or item["category"] == category
+        if matches_locality and matches_category:
             matches.append(item)
 
     # If exact locality+category didn't match, still surface category-relevant demo evidence when asked
@@ -147,8 +145,8 @@ def search_evidence(
 
     live_items = []
     if locality or category:
-        q = f"Bhopal {locality or ''} {category or ''} municipal".strip().replace(" ", "+")
-        live_items = _fetch_optional_live_rss(q)
+        search_query = f"Bhopal {locality or ''} {category or ''} municipal".strip().replace(" ", "+")
+        live_items = _fetch_optional_live_rss(search_query)
 
     combined = live_items + matches
     return {
